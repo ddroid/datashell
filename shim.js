@@ -510,10 +510,14 @@ async function renderer () {
           glob[key] = typeof G[key] === 'function' ? bind(G, key) : G[key]
         }
 
-        glob.console = { // @TODO: should be removed to enable logging in userland
-          log: (...args) => {},
-          warn: (...args) => {},
-          error: console.error.bind(console),
+        glob.console = {}
+        Object.entries(console).map(wrap_console)
+        function wrap_console ([key, val]) {
+          glob.console[key] = (...args) => {
+            const idpath = undefined // TODO: somehow provide the `idpath` of the module/component/instance which's code triggered the console method call
+            // TODO: also somehow forward this to the devkits action web terminal too
+            val.call(console, `[${idpath}]`, ...args)
+          }
         }
 
         const boxed_module = load(name, module_source, glob)
