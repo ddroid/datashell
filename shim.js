@@ -567,18 +567,20 @@ async function renderer () {
         return evaluate(opts)
       }
       async function package_fetch (input, options) {
-        // `/node_modules/<name>/<path>` is fetched from the package's github repo if the page doesn't serve node_modules (e.g. github pages)
+        // `/node_modules/<name>/<path>` is fetched from github if listed in package.json, otherwise from local node_modules
         const root = new URL('./', location.href).href
         const href = new URL(input, root).href.replace(/([^:]\/)\/+/g, '$1')
         const modules = root + 'node_modules/'
         if (!href.startsWith(modules)) return fetch(input, options)
         const [name, ...path] = href.slice(modules.length).split('/')
         const base = await (packages[name] || (packages[name] = find_package(root, name)))
-        return fetch(base + path.join('/'), options)
+        const url = base + path.join('/')
+        const res = await fetch(url, options)
+        if (!res.ok) throw new Error(`Failed to fetch package "${name}" from ${url} (${res.status})`)
+        return res
       }
       async function find_package (root, name) {
         const local = `${root}node_modules/${name}/`
-        if ((await fetch(local + 'package.json', { method: 'HEAD' })).ok) return local
         const repos = await (packages[''] || (packages[''] = find_repos(root + 'package.json')))
         return repos[name] || local
       }
