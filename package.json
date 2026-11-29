@@ -11,7 +11,8 @@
     "budo": "budo web/page.js:bundle.js --live -- -i STATE --full-paths",
     "budo:1": "budo web/example1/page.js:bundle.js --live -- -i STATE -i localdb --full-paths",
     "budo:2": "budo web/example2/page.js:bundle.js --live -- -i STATE --full-paths",
-    "budo:3": "budo web/example3/page.js:bundle.js --live -- -i STATE --full-paths"
+    "budo:3": "budo web/example3/page.js:bundle.js --live -- -i STATE --full-paths",
+    "test": "vitest run"
   },
   "bin": {
     "ds": "bin/cli.js"
@@ -29,6 +30,7 @@
   "homepage": "https://github.com/playproject-io/datashell#readme",
   "devDependencies": {
     "budo": "^11.8.4",
-    "http-server": "^14.1.1"
+    "http-server": "^14.1.1",
+    "vitest": "^1.2.0"
   }
 }
