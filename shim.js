@@ -480,7 +480,7 @@ async function renderer () {
       const packages = {}
 
       const USE_LOCAL = 'dev' in user_arg
-      const HELPER_MODULES = ['io', 'localdb', 'STATE'] // @TODO: localdb/io for userland too?
+      const HELPER_MODULES = ['io', 'localdb', 'STATE', 'net', 'DOCS'] // @TODO: localdb/io for userland too?
       clear_db_on_file_change()
       const [source_cache, module_cache] = args
       await patch_cache_in_browser(source_cache, module_cache)
@@ -523,13 +523,13 @@ async function renderer () {
         return boxed_module
       }
       function load_cjs (label = '(anon)', source, require) {
-        const f = load(label, `return function (require, module, exports) { ${source} }`)
+        const f = load(label, `return function (require, module, exports, __filename) { ${source} }`)
         // console.log('%cCJS', 'color: yellow;', { label, source, f: ''+f })
         const exports = {}
         const module = { exports }
 //            const f = new Function('module', 'require', source)
         console.log('%cLOAD', 'color: yellow;', label)
-        f(require, module, exports)
+        f(require, module, exports, label)
         return module.exports
       }
       function load (label = '(anon)', source, sdk) {
@@ -551,6 +551,11 @@ async function renderer () {
           sdk.isNaN = isNaN
           sdk.Number = Number
           sdk.Symbol = Symbol
+          sdk.Map = Map
+          sdk.WeakMap = WeakMap
+          sdk.Array = Array
+          sdk.TypeError = TypeError
+          sdk.Date = Date
           sdk.Promise = Promise
           sdk.fetch = package_fetch
           // ------------------------------
@@ -602,7 +607,7 @@ async function renderer () {
         sessionStorage.removeItem('last_item')
       }
       async function patch_cache_in_browser (source_cache, module_cache) {
-        const prefix = 'https://raw.githubusercontent.com/playproject-io/datashell/'
+        const prefix = 'https://raw.githubusercontent.com/ddroid/datashell/'
 ///////////////////////////////////////////////////////////////////////////////
        const dev = user_arg.dev
 //        const USE_LOCAL = true
@@ -611,20 +616,24 @@ async function renderer () {
         const state_url = new URL(USE_LOCAL ? dev + 'STATE.js' : prefix + pack['STATE'])
         const localdb_url = new URL(USE_LOCAL ? dev + 'localdb.js' : prefix + pack['localdb'])
         const io_url = new URL(USE_LOCAL ? dev + 'io.js' : prefix + pack['io'])
+        const net_url = new URL(USE_LOCAL ? dev + 'net.js' : prefix + pack['net'])
+        const docs_url = new URL(USE_LOCAL ? dev + 'DOCS.js' : prefix + pack['DOCS'])
 // @TODO: make iframe based cors compatible temporary `STATE` module fetch possible!
 // @TODO: think about whether that makes sense in the long run too or not!
 ///////////////////////////////////////////////////////////////////////////////
-        const [STATE_JS, localdb_js, io_js] = await Promise.all([
+        const [STATE_JS, localdb_js, io_js, net_js, docs_js] = await Promise.all([
           fetch(state_url, { cache: 'no-store' }).then(res => res.text()),
           fetch(localdb_url, { cache: 'no-store' }).then(res => res.text()),
-          fetch(io_url, { cache: 'no-store' }).then(res => res.text())
-        ]).then(([state_source, localdb_source, io_source]) => {
+          fetch(io_url, { cache: 'no-store' }).then(res => res.text()),
+          fetch(net_url, { cache: 'no-store' }).then(res => res.text()),
+          fetch(docs_url, { cache: 'no-store' }).then(res => res.text())
+        ]).then(([state_source, localdb_source, io_source, net_source, docs_source]) => {
           const dependencies = {
             localdb: load_cjs('STATE/localdb', localdb_source),
             io: load_cjs('STATE/io', io_source)
           }
           const STATE_JS = load_cjs('STATE', state_source, (dependency) => dependencies[dependency])
-          return [STATE_JS, dependencies.localdb, dependencies.io]
+          return [STATE_JS, dependencies.localdb, dependencies.io, load_cjs('net', net_source), load_cjs('DOCS', docs_source)]
         })
         const meta = { modulepath: ['page'], paths: {} }
         for (const key of Object.keys(source_cache)) {
@@ -651,6 +660,8 @@ async function renderer () {
                 if (name.endsWith('STATE')) original_export = STATE_JS
                 else if (name.endsWith('localdb')) original_export = localdb_js
                 else if (name.endsWith('io')) original_export = io_js
+                else if (name.endsWith('net')) original_export = net_js
+                else if (name.endsWith('DOCS')) original_export = docs_js
                 // else {
                 //   console.log('%cHELPER_MODULES', 'color: red;', name)
                 //   original_export = require.cache[identifier] || (require.cache[identifier] = original_require(name))
