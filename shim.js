@@ -576,9 +576,7 @@ async function renderer () {
         const [name, ...path] = href.slice(modules.length).split('/')
         const base = await (packages[name] || (packages[name] = find_package(root, name)))
         const url = base + path.join('/')
-        const res = await fetch(url, options)
-        if (!res.ok) throw new Error(`Failed to fetch package "${name}" from ${url} (${res.status})`)
-        return res
+        return fetch(url, options)
       }
       function is_local (hostname) {
         return /(^|\.)localhost$/.test(hostname) || /^\d+\.\d+\.\d+\.\d+$/.test(hostname) || hostname.startsWith('[')
