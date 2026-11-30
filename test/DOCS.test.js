@@ -100,10 +100,10 @@ describe('DOCS isolated handlers', () => {
     expect(docs.get_toc().handlers).toEqual([])
   })
 
-  it('keeps hidden actions dispatchable but out of public action lists', async () => {
+  it('lists every registered action, even one with the old status.hidden flag', async () => {
     const docs = create_docs()
     const run = vi.fn()
-    const hidden_action = {
+    const focus_action = {
       ...create_action(),
       name: 'Focus Wizard Hat',
       status: { hidden: true },
@@ -112,17 +112,12 @@ describe('DOCS isolated handlers', () => {
 
     function on_focus (event, $) { $('Focus Wizard Hat') }
 
-    docs.register_actions([create_action(), hidden_action])
+    docs.register_actions([create_action(), focus_action])
 
-    expect(docs.admin.get_actions('sid_1').map(action => action.name)).toEqual(['Open File'])
-    expect(docs.get_toc().actions.map(action => action.name)).toEqual(['Open File'])
+    expect(docs.admin.get_actions('sid_1').map(action => action.name)).toEqual(['Open File', 'Focus Wizard Hat'])
+    expect(docs.get_toc().actions.map(action => action.name)).toEqual(['Open File', 'Focus Wizard Hat'])
     await docs.wrap_isolated(on_focus)({})
     expect(run).toHaveBeenCalledOnce()
-
-    docs.register_actions([hidden_action])
-    expect(docs.admin.get_actions('sid_1')).toEqual([])
-    await docs.wrap_isolated(on_focus)({})
-    expect(run).toHaveBeenCalledTimes(2)
   })
 
   it('runs registered action closures from function handlers', async () => {

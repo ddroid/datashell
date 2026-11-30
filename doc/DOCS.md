@@ -138,7 +138,7 @@ docs.admin.list_registered()                // registered SIDs
 
 `register_actions()` validates that actions are an array and each action has `name` string, `info` string, `icon` string, `status` object, and `steps` array. A component-owned action may also provide a `run` closure. DOCS stores `run` privately and omits it from public action metadata.
 
-Set `status.hidden` for internal component operations that isolated handlers must dispatch but action menus must not list. Hidden actions remain available to `$()` and Docs mode, but are omitted from `get_actions()` and the ToC action list.
+Every registered action is public: `get_actions()` and the ToC list all of them. Actions are what a user can trigger, so internal component steps are plain functions, not actions.
 
 ```js
 {
