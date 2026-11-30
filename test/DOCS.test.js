@@ -145,6 +145,19 @@ describe('DOCS isolated handlers', () => {
     expect(docs.admin.get_actions('sid_1')[0].run).toBeUndefined()
   })
 
+  it('passes the data given to $ to the action run', async () => {
+    const docs = create_docs()
+    const run = vi.fn(data => data.tab)
+
+    function on_tab_click (event, $) { $('Open File', { tab: $.state.tab }) }
+    on_tab_click.opts = { state: { tab: 2 } }
+
+    docs.register_actions([{ ...create_action(), run }])
+
+    expect(await docs.wrap_isolated(on_tab_click)({})).toBe(2)
+    expect(run).toHaveBeenCalledWith({ tab: 2 })
+  })
+
   it('shares disposable docs state across isolated handlers', async () => {
     const docs = create_docs()
     const displays = []
@@ -195,11 +208,18 @@ describe('DOCS isolated handlers', () => {
       $('Open File')
       $('Open File')
     }
+    function repeated_with_data (event, $) {
+      $('Open File', 1)
+      $('Open File', 2)
+    }
+    function not_a_name (event, $) { $({ name: 'Open File' }, 1) }
 
     await expect(docs.wrap_isolated(unknown)({})).rejects.toThrow('Unknown action')
     docs.register_actions([create_action()])
     await expect(docs.wrap_isolated(open_file)({})).rejects.toThrow('has no run callback')
     await expect(docs.wrap_isolated(repeated)({})).rejects.toThrow('already requested an action')
+    await expect(docs.wrap_isolated(repeated_with_data)({})).rejects.toThrow('already requested an action')
+    await expect(docs.wrap_isolated(not_a_name)({})).rejects.toThrow('must be a name')
 
     docs.register_actions([{ ...create_action(), run: () => { throw failure } }])
     await expect(docs.wrap_isolated(open_file)({})).rejects.toThrow(failure)

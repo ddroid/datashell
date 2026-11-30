@@ -61,7 +61,7 @@ The isolated interface is intentionally small:
 - `event` is the original event.
 - `this` remains the original handler receiver, normally the DOM element. Do not store interaction state or component resources on it.
 - `$.state` is the active interaction state.
-- `$('Action Name')` requests one registered action.
+- `$('Action Name', data)` requests one registered action. DOCS calls the action's `run(data)`; `data` is optional and is usually taken from `$.state`.
 
 Handlers do not receive `sdb`, `drive`, `_`, or component closures. Put real effects in the registered action's `run` function, which keeps normal closure access.
 
@@ -167,7 +167,7 @@ Every registered action is public: `get_actions()` and the ToC list all of them.
 
 Common command types: `set_mode`, `set_search_query`, `set_flag`, `clear_selection`, `get_selected`.
 
-An isolated handler requests an action with `$('Action Name')` or its generated alias such as `$('action_name')`. DOCS displays `action.info` in docs mode and invokes `run` in normal mode. Metadata-only actions remain readable but cannot execute through the action gate.
+An isolated handler requests an action with `$('Action Name')` or its generated alias such as `$('action_name')`. DOCS displays `action.info` in docs mode and invokes `run(data)` in normal mode, with the `data` passed as the second argument of `$()`. Metadata-only actions remain readable but cannot execute through the action gate.
 
 ## Integration Flow
 
