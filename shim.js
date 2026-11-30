@@ -584,7 +584,7 @@ async function renderer () {
       async function find_package (root, name) {
         const local = `${root}node_modules/${name}/`
         const repos = await (packages[''] || (packages[''] = find_repos(root + 'package.json')))
-        return repos[name] || local
+        return repos[name] || local // a listed github dependency wins over node_modules/<name>, see README.md#packages
       }
       async function find_repos (package_json, repos = {}) {
         const res = await fetch(package_json)
