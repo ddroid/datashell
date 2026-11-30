@@ -577,20 +577,24 @@ async function renderer () {
         const href = new URL(input, root).href.replace(/([^:]\/)\/+/g, '$1')
         const modules = root + 'node_modules/'
         if (!href.startsWith(modules)) return fetch(input, options)
+        if (is_local(location.hostname)) return fetch(href, options)
         const [name, ...path] = href.slice(modules.length).split('/')
         const base = await (packages[name] || (packages[name] = find_package(root, name)))
         const url = base + path.join('/')
-        const res = await fetch(url, options)
-        if (!res.ok) throw new Error(`Failed to fetch package "${name}" from ${url} (${res.status})`)
-        return res
+        return fetch(url, options)
+      }
+      function is_local (hostname) {
+        return /(^|\.)localhost$/.test(hostname) || /^\d+\.\d+\.\d+\.\d+$/.test(hostname) || hostname.startsWith('[')
       }
       async function find_package (root, name) {
         const local = `${root}node_modules/${name}/`
         const repos = await (packages[''] || (packages[''] = find_repos(root + 'package.json')))
-        return repos[name] || local
+        return repos[name] || local // a listed github dependency wins over node_modules/<name>, see README.md#packages
       }
       async function find_repos (package_json, repos = {}) {
-        const { dependencies = {} } = await (await fetch(package_json)).json()
+        const res = await fetch(package_json)
+        if (!res.ok) throw new Error(`Failed to load ${package_json} (${res.status})`)
+        const { dependencies = {} } = await res.json().catch(error => { throw new Error(`Failed to parse ${package_json}: ${error.message}`) })
         await Promise.all(Object.entries(dependencies).map(([name, spec]) => {
           const [, repo, ref = 'HEAD'] = spec.match(/^(?:github:|git\+https:\/\/github\.com\/)?([\w.-]+\/[\w.-]+?)(?:\.git)?(?:#(.+))?$/) || []
           if (!repo || repos[name]) return
