@@ -589,7 +589,9 @@ async function renderer () {
         return repos[name] || local
       }
       async function find_repos (package_json, repos = {}) {
-        const { dependencies = {} } = await (await fetch(package_json)).json()
+        const res = await fetch(package_json)
+        if (!res.ok) throw new Error(`Failed to load ${package_json} (${res.status})`)
+        const { dependencies = {} } = await res.json().catch(error => { throw new Error(`Failed to parse ${package_json}: ${error.message}`) })
         await Promise.all(Object.entries(dependencies).map(([name, spec]) => {
           const [, repo, ref = 'HEAD'] = spec.match(/^(?:github:|git\+https:\/\/github\.com\/)?([\w.-]+\/[\w.-]+?)(?:\.git)?(?:#(.+))?$/) || []
           if (!repo || repos[name]) return
