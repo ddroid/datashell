@@ -572,12 +572,16 @@ async function renderer () {
         const href = new URL(input, root).href.replace(/([^:]\/)\/+/g, '$1')
         const modules = root + 'node_modules/'
         if (!href.startsWith(modules)) return fetch(input, options)
+        if (is_local(location.hostname)) return fetch(href, options)
         const [name, ...path] = href.slice(modules.length).split('/')
         const base = await (packages[name] || (packages[name] = find_package(root, name)))
         const url = base + path.join('/')
         const res = await fetch(url, options)
         if (!res.ok) throw new Error(`Failed to fetch package "${name}" from ${url} (${res.status})`)
         return res
+      }
+      function is_local (hostname) {
+        return /(^|\.)localhost$/.test(hostname) || /^\d+\.\d+\.\d+\.\d+$/.test(hostname) || hostname.startsWith('[')
       }
       async function find_package (root, name) {
         const local = `${root}node_modules/${name}/`
