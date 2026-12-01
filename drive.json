@@ -3,11 +3,11 @@
   "latest": 1,
   "": {
     "1": {
-      "STATE": "refs/heads/main/lib/node_modules/STATE.js",
-      "localdb": "refs/heads/main/lib/node_modules/localdb.js",
-      "io": "refs/heads/main/lib/node_modules/io.js",
-      "net": "refs/heads/main/lib/node_modules/net.js",
-      "DOCS": "refs/heads/main/lib/node_modules/DOCS.js"
+      "STATE": "d9371723ab83847a2a4027d7329b84674b7186ca/lib/node_modules/STATE.js",
+      "localdb": "d9371723ab83847a2a4027d7329b84674b7186ca/lib/node_modules/localdb.js",
+      "io": "d9371723ab83847a2a4027d7329b84674b7186ca/lib/node_modules/io.js",
+      "net": "d9371723ab83847a2a4027d7329b84674b7186ca/lib/node_modules/net.js",
+      "DOCS": "d9371723ab83847a2a4027d7329b84674b7186ca/lib/node_modules/DOCS.js"
     }
   }
 }
