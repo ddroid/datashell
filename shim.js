@@ -513,11 +513,16 @@ async function renderer () {
         glob.console = {}
         Object.entries(console).map(wrap_console)
         function wrap_console ([key, val]) {
+          if (typeof val !== 'function') return (glob.console[key] = val)
           glob.console[key] = (...args) => {
             // TODO: also somehow forward this to the devkits action web terminal too
-            if (['log', 'error', 'info', 'debug', 'warn'].includes(key)) return val.call(console, `[${idpath}]`, ...args)
-            // assert, table, time, count, ... keep their own arguments, so the idpath is logged right before them
-            console.log(`[${idpath}]`)
+            if (['log', 'error', 'info', 'debug', 'warn'].includes(key)) {
+              // a string first argument can be a format string (%c, %s, ...), so the idpath goes inside it
+              if (typeof args[0] === 'string') return val.call(console, `[${idpath}] ${args[0]}`, ...args.slice(1))
+              return val.call(console, `[${idpath}]`, ...args)
+            }
+            // assert, table, count, ... keep their own arguments, so the idpath is logged right before them
+            if (!['group', 'groupEnd', 'time'].includes(key)) console.log(`[${idpath}]`)
             return val.call(console, ...args)
           }
         }
