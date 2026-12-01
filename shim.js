@@ -477,6 +477,7 @@ async function renderer () {
       })
 
       const bindmap = new Map()
+      const packages = {}
 
       const USE_LOCAL = 'dev' in user_arg
       const HELPER_MODULES = ['io', 'localdb', 'STATE'] // @TODO: localdb/io for userland too?
@@ -551,7 +552,7 @@ async function renderer () {
           sdk.Number = Number
           sdk.Symbol = Symbol
           sdk.Promise = Promise
-          sdk.fetch = fetch.bind(window)
+          sdk.fetch = package_fetch
           // ------------------------------
           sdk.AsyncFunction = `${(async () => {}).constructor}`
           // ------------------------------
@@ -564,6 +565,38 @@ async function renderer () {
         // @TODO: use source with `return ...` to make proper use of `evaluate()
         const opts = { label, source, sdk }
         return evaluate(opts)
+      }
+      async function package_fetch (input, options) {
+        // `/node_modules/<name>/<path>` is fetched from github if listed in package.json, otherwise from local node_modules
+        const root = new URL('./', location.href).href
+        const href = new URL(input, root).href.replace(/([^:]\/)\/+/g, '$1')
+        const modules = root + 'node_modules/'
+        if (!href.startsWith(modules)) return fetch(input, options)
+        if (is_local(location.hostname)) return fetch(href, options)
+        const [name, ...path] = href.slice(modules.length).split('/')
+        const base = await (packages[name] || (packages[name] = find_package(root, name)))
+        const url = base + path.join('/')
+        return fetch(url, options)
+      }
+      function is_local (hostname) {
+        return /(^|\.)localhost$/.test(hostname) || /^\d+\.\d+\.\d+\.\d+$/.test(hostname) || hostname.startsWith('[')
+      }
+      async function find_package (root, name) {
+        const local = `${root}node_modules/${name}/`
+        const repos = await (packages[''] || (packages[''] = find_repos(root + 'package.json')))
+        return repos[name] || local // a listed github dependency wins over node_modules/<name>, see README.md#packages
+      }
+      async function find_repos (package_json, repos = {}) {
+        const res = await fetch(package_json)
+        if (!res.ok) throw new Error(`Failed to load ${package_json} (${res.status})`)
+        const { dependencies = {} } = await res.json().catch(error => { throw new Error(`Failed to parse ${package_json}: ${error.message}`) })
+        await Promise.all(Object.entries(dependencies).map(([name, spec]) => {
+          const [, repo, ref = 'HEAD'] = spec.match(/^(?:github:|git\+https:\/\/github\.com\/)?([\w.-]+\/[\w.-]+?)(?:\.git)?(?:#(.+))?$/) || []
+          if (!repo || repos[name]) return
+          repos[name] = `https://raw.githubusercontent.com/${repo}/${ref}/`
+          return find_repos(repos[name] + 'package.json', repos)
+        }))
+        return repos
       }
       function clear_db_on_file_change () {
         const last_item = sessionStorage.getItem('last_item')
