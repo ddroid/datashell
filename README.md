@@ -63,6 +63,26 @@ const arg = { sys: 'https://example.github.io/devkit/sys.bundle.js' }
 - `env`: the root module reads it with `statedb.admin().env`, e.g. `env.app` tells the sys_ui which app bundle to open
 - a bundle has to be in the root folder of its repository, its `$ref` files and `node_modules/` are loaded from there. The server of another origin has to allow CORS (GitHub Pages and raw.githubusercontent.com do)
 
+#### open an app
+A sys bundle (set with `arg.sys`) gets `open` from `statedb.admin()`. It starts an app bundle in an iframe, which the sys_ui puts on the page itself:
+
+```js
+const STATE = require('STATE')
+const statedb = STATE(__filename)
+const { env, open } = statedb.admin()
+
+const app = open({ id: 'my-app', src: env.app, env: { theme: 'dark' } })
+document.body.append(app.el) // the app starts once its iframe is on the page
+// later
+app.close() // removes the iframe, the data of the app stays
+```
+
+- `id`: everything the app saves in localStorage has this id in front (`my-app/...`), so copies of an app with different ids have their own data. Open it with the same id again and it continues with its data. An id has no `/`, and can't be `153` (the sys bundle)
+- `src`: the url of the app bundle, relative to `boot.js`. Its files load from its own folder, like with `arg.sys`
+- `env`: what the app reads with `statedb.admin().env`
+- the sys_ui keeps the list of open apps in its own drive and opens them again when it starts
+- the iframe isn't a sandbox: the app has the same origin as the sys bundle, so it could still read all of localStorage
+
 ---
 
 ### packages
