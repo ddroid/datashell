@@ -1,6 +1,6 @@
 // run with:
 //   (cd web/test/arg-sys/sys && npx browserify page.js -i STATE -o sys.bundle.js)
-//   npx http-server . -p 9975 -c-1
+//   npx http-server . -p 9975 -c-1 --cors
 // then open in a new private window and look at the page:
 // http://localhost:9975/web/test/arg-sys/#sys=bundle.js&dev=http://localhost:9975/lib/node_modules/
 // `arg.sys` in index.js loads this sys bundle instead of the bundle.js of the page. the sys bundle
@@ -25,6 +25,10 @@ async function main () {
   const { drive } = await child(subs[0])
   const { raw } = await drive.get('notes/child.txt')
   check('4. a file of a package comes from there too', raw === 'note of the child', raw)
+  const other = new URL('note.txt', location.href)
+  other.hostname = '127.0.0.1' // the same server, but another origin than localhost
+  const text = await (await fetch(other)).text()
+  check('5. a module can fetch from another origin', text === 'note of the page', text)
 }
 
 function fallback_module (config) {

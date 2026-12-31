@@ -78,6 +78,7 @@ function fallback_module (config) {
 ### packages
 How the shim loads the files of a package (the `$ref` files of modules under `<page>/node_modules/<name>/`, e.g. css and json). `<page>` is the folder of the bundle that runs, so with `arg.sys` it is the folder of the sys bundle:
 
+- a `$ref` is relative to the file of its module: `app.css` in `src/app.js` is `/src/app.css`. On GitHub Pages STATE puts the repository name in front (`/playproject/src/app.css`). With `arg.sys` the shim takes that off again and loads `src/app.css` from the folder of the sys bundle
 - every url outside `<page>/node_modules/` is fetched as it is
 - on `localhost`, `*.localhost` or an IP address: always from the page's own `node_modules/`, so local edits show up
 - everywhere else (e.g. GitHub Pages, which doesn't serve `node_modules/`):

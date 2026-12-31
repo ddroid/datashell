@@ -214,7 +214,6 @@ async function renderer () {
 
   const old_conf = {
     pack,
-    base: new URL('./', system_url).href, // the folder of the bundle
     shim_env: config.shim.env,
     shim_arg: config.shim.arg,
     page_env: config.page.env,
@@ -469,7 +468,7 @@ async function renderer () {
       document.head.append(link)
       document.title = '⬢js'
       const {
-        pack, base,
+        pack,
         shim_env, shim_arg, page_env, page_arg, user_env, user_arg
       } = this
       console.log(`%c⬢js:v${user_arg.version}`, `color: #${color6}`, {
@@ -580,21 +579,28 @@ async function renderer () {
         return evaluate(opts)
       }
       async function package_fetch (input, options) {
-        // STATE asks for files by their path in the bundle's repository, next to the bundle
-        const href = base + to_path(input)
+        const root = new URL('./', new URL(shim_arg.sys || 'bundle.js', location.href)).href
+        // a sys bundle can be in another repository, STATE's paths are files of that
+        // repository then. a full url (or a Request) is always fetched as it is
+        const is_path = typeof input === 'string' && !/^([a-z][\w+.-]*:|\/\/)/i.test(input)
+        if (shim_arg.sys && is_path) input = root + to_path(input)
         // `/node_modules/<name>/<path>` is fetched from github if listed in package.json, otherwise from local node_modules
-        const modules = base + 'node_modules/'
-        if (!href.startsWith(modules)) return fetch(href, options)
-        if (is_local(new URL(base).hostname)) return fetch(href, options)
+        const href = new URL(input, root).href.replace(/([^:]\/)\/+/g, '$1')
+        const modules = root + 'node_modules/'
+        if (!href.startsWith(modules)) return fetch(input, options)
+        if (is_local(new URL(root).hostname)) return fetch(href, options)
         const [name, ...path] = href.slice(modules.length).split('/')
-        const root = await (packages[name] || (packages[name] = find_package(base, name)))
-        return fetch(root + path.join('/'), options)
+        const base = await (packages[name] || (packages[name] = find_package(root, name)))
+        const url = base + path.join('/')
+        return fetch(url, options)
       }
       function to_path (input) {
-        // on github pages STATE puts the folder of the page in front
+        // `/src/app.css` -> `src/app.css`. on github pages STATE puts the
+        // repository name in front: `/playproject/src/app.css` -> `src/app.css`
         const folder = new URL('./', location.href).pathname
-        const path = new URL(input, location.origin).pathname.replace(/\/+/g, '/')
-        return path.slice(path.startsWith(folder) ? folder.length : 1)
+        const { pathname, search } = new URL(input, location.origin)
+        const path = pathname.replace(/\/+/g, '/')
+        return path.slice(path.startsWith(folder) ? folder.length : 1) + search
       }
       function is_local (hostname) {
         return /(^|\.)localhost$/.test(hostname) || /^\d+\.\d+\.\d+\.\d+$/.test(hostname) || hostname.startsWith('[')
