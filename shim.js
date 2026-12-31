@@ -477,6 +477,7 @@ async function renderer () {
       })
 
       const bindmap = new Map()
+      const DATASHELL = 'https://raw.githubusercontent.com/ddroid/datashell/'
       const packages = {}
       const downloads = {}
 
@@ -604,24 +605,38 @@ async function renderer () {
         return (await downloads[url]).clone()
       }
       async function download (url, options) {
-        let cache
-        try {
-          cache = await caches.open('datashell')
-          const saved = await cache.match(url)
-          if (saved) return saved
-        } catch {} // no cache on http or in some private modes, the network still works
+        const cache = await open_cache()
+        const saved = await cache?.match(url)
+        if (saved) return saved
         const res = await fetch(url, options)
-        // storing can fail too (e.g. full disk), the page still gets its file
-        if (cache && res.ok) await cache.put(url, res.clone()).catch(() => {})
+        // storing can fail (e.g. full disk), the page still gets its file
+        if (cache && res.ok) await cache.put(url, res.clone()).catch(warn_cache)
         return res
+      }
+      // each page has its own cache. there is none on http or in some private modes, the network still works
+      async function open_cache () {
+        const { href } = new URL('./', location.href)
+        if (globalThis.caches) return caches.open('datashell ' + href).catch(warn_cache)
+      }
+      function warn_cache (error) { console.warn('files are not kept in the browser', { cause: error }) }
+      // after a pin moved to a new commit, the files of the old one are not needed anymore
+      async function drop_files (is_old) {
+        const cache = await open_cache()
+        const files = await cache?.keys() || []
+        await Promise.all(files.filter(({ url }) => is_old(url)).map(file => cache.delete(file)))
       }
       function is_local (hostname) {
         return /(^|\.)localhost$/.test(hostname) || /^\d+\.\d+\.\d+\.\d+$/.test(hostname) || hostname.startsWith('[')
       }
       async function find_package (root, name) {
         const local = `${root}node_modules/${name}/`
-        const repos = await (packages[''] || (packages[''] = find_repos(root + 'package.json')))
+        const repos = await (packages[''] || (packages[''] = find_repos(root + 'package.json').then(drop_old_packages)))
         return repos[name] || local // a listed github dependency wins over node_modules/<name>, see README.md#packages
+      }
+      function drop_old_packages (repos) {
+        const bases = Object.values(repos).concat(DATASHELL)
+        drop_files(url => !bases.some(base => url.startsWith(base)))
+        return repos
       }
       async function find_repos (package_json, repos = {}) {
         const res = await pinned_fetch(package_json)
@@ -644,7 +659,7 @@ async function renderer () {
         sessionStorage.removeItem('last_item')
       }
       async function patch_cache_in_browser (source_cache, module_cache) {
-        const prefix = 'https://raw.githubusercontent.com/ddroid/datashell/'
+        const prefix = DATASHELL
 ///////////////////////////////////////////////////////////////////////////////
        const dev = user_arg.dev
 //        const USE_LOCAL = true
@@ -672,6 +687,8 @@ async function renderer () {
           const STATE_JS = load_cjs('STATE', state_source, (dependency) => dependencies[dependency])
           return [STATE_JS, dependencies.localdb, dependencies.io, load_cjs('net', net_source), load_cjs('DOCS', docs_source)]
         })
+        const used = [state_url, localdb_url, io_url, net_url, docs_url].map(url => url.href)
+        drop_files(url => url.startsWith(DATASHELL) && !used.includes(url))
         const meta = { modulepath: ['page'], paths: {} }
         for (const key of Object.keys(source_cache)) {
           const [module, names] = source_cache[key]
