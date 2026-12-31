@@ -1,5 +1,5 @@
 // `arg` is for the datashell boot: which sys bundle to load
-// `env` is for the sys bundle: it reads it with `statedb.admin().env`
+// `env` is the config of the sys bundle: its fallback gets it as `opts`
 const env = { version: 'latest', app: 'bundle.js' }
 const arg = { sys: 'sys/sys.bundle.js' }
 const url = '../../../shim.js'

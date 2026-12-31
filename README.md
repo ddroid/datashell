@@ -53,8 +53,8 @@ this.open ? document.body.append(Object.assign(document.createElement('script'),
    * e.g. run `npx browserify -i STATE your-app.js -o bundle.js`
 4. open `index.html` in your browser
 
-#### `arg` and `env`
-`arg` is for the datashell boot, `env` is for the bundle it starts. Both are only read from the `shim.js` url in `boot.js`, never from the page url, so a link can't change what a page loads.
+#### `arg` and `config`
+The part after `?` (`env`) is the config of the bundle, the part after `#` (`arg`) is for the datashell boot. Both are only read from the `shim.js` url in `boot.js`, never from the page url, so a link can't change what a page loads.
 
 ```js
 const env = { version: 'latest', app: 'bundle.js' }
@@ -62,8 +62,16 @@ const arg = { sys: 'https://example.github.io/devkit/sys.bundle.js' }
 ```
 
 - `arg.sys`: the url of the sys bundle (the sys_ui, e.g. devkit), relative to `boot.js`. It starts instead of `./bundle.js`. Without it `./bundle.js` starts as before
-- `env`: the root module reads it with `statedb.admin().env`, e.g. `env.app` tells the sys_ui which app bundle to open
-- a bundle has to be in the root folder of its repository, its `$ref` files and `node_modules/` are loaded from there. The server of another origin has to allow CORS (GitHub Pages and raw.githubusercontent.com do)
+- a sys bundle has to be in the root folder of its repository, its `$ref` files and `node_modules/` are loaded from there. The server of another origin has to allow CORS (GitHub Pages and raw.githubusercontent.com do)
+- the fallback of the root module gets the config as its `opts`. What it puts into the drive is saved, so after a restart the saved config is used:
+
+```js
+function fallback_module (config) {
+  return {
+    drive: { 'config/': { 'config.json': { raw: config } } }
+  }
+}
+```
 
 ---
 

@@ -7,7 +7,7 @@
 // is in another folder, like devkit's is in another repository, and has its own files next to it
 const STATE = require('STATE')
 const statedb = STATE(__filename)
-const { env } = statedb.admin()
+statedb.admin()
 const { sdb } = statedb(fallback_module)
 const child = require('child')
 
@@ -16,8 +16,9 @@ main().catch(error => check('the test ran without an unexpected error', false, e
 
 async function main () {
   check('1. arg.sys loads the sys bundle, `#sys=` in the page url is ignored', true)
-  check('2. statedb.admin() gives it the env of index.js', env?.app === 'bundle.js', env?.app)
   const subs = await sdb.watch(() => {})
+  const { raw: config } = await sdb.drive.get('config/config.json')
+  check('2. its fallback gets the config of index.js', config.app === 'bundle.js', config.app)
   const note = await sdb.drive.get('notes/note.txt')
   const from_sys = note.raw === 'note of the sys'
   check('3. a $ref file comes from the folder of the sys bundle', from_sys, note.raw)
@@ -26,10 +27,13 @@ async function main () {
   check('4. a file of a package comes from there too', raw === 'note of the child', raw)
 }
 
-function fallback_module () {
+function fallback_module (config) {
   return {
     _: { child: { $: '', 0: '', mapping: { notes: 'notes' } } },
-    drive: { 'notes/': { 'note.txt': { $ref: 'note.txt' } } }
+    drive: {
+      'config/': { 'config.json': { raw: config } },
+      'notes/': { 'note.txt': { $ref: 'note.txt' } }
+    }
   }
 }
 

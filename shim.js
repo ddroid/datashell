@@ -677,10 +677,7 @@ async function renderer () {
                 //   console.log('%cHELPER_MODULES', 'color: red;', name)
                 //   original_export = require.cache[identifier] || (require.cache[identifier] = original_require(name))
                 // }
-                const boot = { env: shim_env }
-                const exports = (...args) => original_export(
-                  ...args, modulepath, Object.keys(dependencies), boot
-                )
+                const exports = (...args) => original_export(...args, modulepath, Object.keys(dependencies), shim_env)
                 return exports
               } else {
                 console.log('%cMODULES', 'color: green;', name)
