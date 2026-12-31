@@ -501,7 +501,7 @@ async function renderer () {
         }
         return F
       }
-      function sandbox (name, module) {
+      function sandbox (name, module, idpath) {
         const module_source = `return ${module}`
 
         const G = globalThis
@@ -511,10 +511,21 @@ async function renderer () {
           glob[key] = typeof G[key] === 'function' ? bind(G, key) : G[key]
         }
 
-        glob.console = { // @TODO: should be removed to enable logging in userland
-          log: (...args) => {},
-          warn: (...args) => {},
-          error: console.error.bind(console),
+        glob.console = {}
+        Object.entries(console).map(wrap_console)
+        function wrap_console ([key, val]) {
+          if (typeof val !== 'function') return (glob.console[key] = val)
+          glob.console[key] = (...args) => {
+            // TODO: also somehow forward this to the devkits action web terminal too
+            if (['log', 'error', 'info', 'debug', 'warn'].includes(key)) {
+              // a string first argument can be a format string (%c, %s, ...), so the idpath goes inside it
+              if (typeof args[0] === 'string') return val.call(console, `[${idpath}] ${args[0]}`, ...args.slice(1))
+              return val.call(console, `[${idpath}]`, ...args)
+            }
+            // assert, table, count, ... keep their own arguments, so the idpath is logged right before them
+            if (!['group', 'groupEnd', 'time'].includes(key)) console.log(`[${idpath}]`)
+            return val.call(console, ...args)
+          }
         }
 
         const boxed_module = load(name, module_source, glob)
@@ -618,10 +629,10 @@ async function renderer () {
 //        const USE_LOCAL = true
 //        const dev = 'http://localhost:9999/lib/node_modules/'
 
-        const state_url = new URL(USE_LOCAL ? dev + 'STATE.js' : prefix + pack['STATE'])
-        const localdb_url = new URL(USE_LOCAL ? dev + 'localdb.js' : prefix + pack['localdb'])
-        const io_url = new URL(USE_LOCAL ? dev + 'io.js' : prefix + pack['io'])
-        const net_url = new URL(USE_LOCAL ? dev + 'net.js' : prefix + pack['net'])
+        const state_url = new URL(USE_LOCAL ? dev + 'STATE/STATE.js' : prefix + pack['STATE'])
+        const localdb_url = new URL(USE_LOCAL ? dev + 'localdb/localdb.js' : prefix + pack['localdb'])
+        const io_url = new URL(USE_LOCAL ? dev + 'io/io.js' : prefix + pack['io'])
+        const net_url = new URL(USE_LOCAL ? dev + 'net/net.js' : prefix + pack['net'])
         const docs_url = new URL(USE_LOCAL ? dev + 'DOCS.js' : prefix + pack['DOCS'])
 // @TODO: make iframe based cors compatible temporary `STATE` module fetch possible!
 // @TODO: think about whether that makes sense in the long run too or not!
@@ -642,13 +653,11 @@ async function renderer () {
         })
         const meta = { modulepath: ['page'], paths: {} }
         for (const key of Object.keys(source_cache)) {
-          const source = source_cache[key]
-          source[0] = sandbox(key, source[0])
-          const [module, names] = source
+          const [module, names] = source_cache[key]
           const dependencies = names || {}
-          source_cache[key][0] = patch(module, dependencies, meta)
+          source_cache[key][0] = patch(key, module, dependencies, meta)
         }
-        function patch (module, dependencies, meta) {
+        function patch (key, module, dependencies, meta) {
           const MAP = {}
           for (const [name, number] of Object.entries(dependencies)) MAP[name] = number
           return (...args) => {
@@ -656,7 +665,8 @@ async function renderer () {
             require.cache = module_cache
             require.resolve = resolve
             args[0] = require
-            return module(...args)
+            const idpath = meta.modulepath.join('>')
+            return sandbox(key, module, idpath)(...args)
             function require (name) {
               const identifier = resolve(name)
               if (HELPER_MODULES.some(suffix => name.endsWith(suffix))) {
