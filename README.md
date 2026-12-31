@@ -65,6 +65,9 @@ How the shim loads the files of a package (the `$ref` files of modules under `<p
   2. a package listed there as a github dependency (`github:<owner>/<repo>#<commit>`) loads from `https://raw.githubusercontent.com/<owner>/<repo>/<commit>/`, and so do the github dependencies listed in that package's own `package.json`
   3. every other package loads from `<page>/node_modules/<name>/`
 - pin github dependencies to a commit, without one they load from the repo's default branch
+- files from `raw.githubusercontent.com` at a full 40 character commit sha never change, so the browser keeps them in the Cache API (cache `datashell`) and downloads each one once, also after a reload or after `localStorage` is cleared. All pages on the same origin share them
+- not cached: the page's own files, files at a branch, `HEAD` or a short sha, failed requests, and everything on `localhost`, an IP address or in `#dev=` mode
+- to clear the cache: DevTools > Application > Cache storage > delete `datashell`
 - list every dependency in the root `package.json`. internal modules (`src/node_modules/`) have no dependencies of their own
 - a repository without a `package.json` (404) counts as one with 0 dependencies
 - a `package.json` that can't be loaded for another reason or can't be parsed throws an error with its url

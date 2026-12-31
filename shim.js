@@ -478,6 +478,7 @@ async function renderer () {
 
       const bindmap = new Map()
       const packages = {}
+      const downloads = {}
 
       const USE_LOCAL = 'dev' in user_arg
       const HELPER_MODULES = ['io', 'localdb', 'STATE', 'net', 'DOCS'] // @TODO: localdb/io for userland too?
@@ -592,7 +593,27 @@ async function renderer () {
         const [name, ...path] = href.slice(modules.length).split('/')
         const base = await (packages[name] || (packages[name] = find_package(root, name)))
         const url = base + path.join('/')
-        return fetch(url, options)
+        return pinned_fetch(url, options)
+      }
+      async function pinned_fetch (url, options) {
+        // a github file at a full commit sha never changes, so it's kept, see README.md#packages
+        const pinned = /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[0-9a-f]{40}\//
+        if (USE_LOCAL || is_local(location.hostname) || !pinned.test(url)) return fetch(url, options)
+        // requests at the same time share one download, each gets its own copy
+        downloads[url] ||= download(url, options).finally(() => { delete downloads[url] })
+        return (await downloads[url]).clone()
+      }
+      async function download (url, options) {
+        let cache
+        try {
+          cache = await caches.open('datashell')
+          const saved = await cache.match(url)
+          if (saved) return saved
+        } catch {} // no cache on http or in some private modes, the network still works
+        const res = await fetch(url, options)
+        // storing can fail too (e.g. full disk), the page still gets its file
+        if (cache && res.ok) await cache.put(url, res.clone()).catch(() => {})
+        return res
       }
       function is_local (hostname) {
         return /(^|\.)localhost$/.test(hostname) || /^\d+\.\d+\.\d+\.\d+$/.test(hostname) || hostname.startsWith('[')
@@ -603,7 +624,7 @@ async function renderer () {
         return repos[name] || local // a listed github dependency wins over node_modules/<name>, see README.md#packages
       }
       async function find_repos (package_json, repos = {}) {
-        const res = await fetch(package_json)
+        const res = await pinned_fetch(package_json)
         if (res.status === 404) return repos // no package.json counts as an empty one with 0 dependencies, see README.md#packages
         if (!res.ok) throw new Error(`Failed to load ${package_json} (${res.status})`)
         const { dependencies = {} } = await res.json().catch(error => { throw new Error(`Failed to parse ${package_json}: ${error.message}`) })
@@ -638,11 +659,11 @@ async function renderer () {
 // @TODO: think about whether that makes sense in the long run too or not!
 ///////////////////////////////////////////////////////////////////////////////
         const [STATE_JS, localdb_js, io_js, net_js, docs_js] = await Promise.all([
-          fetch(state_url, { cache: 'no-store' }).then(res => res.text()),
-          fetch(localdb_url, { cache: 'no-store' }).then(res => res.text()),
-          fetch(io_url, { cache: 'no-store' }).then(res => res.text()),
-          fetch(net_url, { cache: 'no-store' }).then(res => res.text()),
-          fetch(docs_url, { cache: 'no-store' }).then(res => res.text())
+          pinned_fetch(state_url, { cache: 'no-store' }).then(res => res.text()),
+          pinned_fetch(localdb_url, { cache: 'no-store' }).then(res => res.text()),
+          pinned_fetch(io_url, { cache: 'no-store' }).then(res => res.text()),
+          pinned_fetch(net_url, { cache: 'no-store' }).then(res => res.text()),
+          pinned_fetch(docs_url, { cache: 'no-store' }).then(res => res.text())
         ]).then(([state_source, localdb_source, io_source, net_source, docs_source]) => {
           const dependencies = {
             localdb: load_cjs('STATE/localdb', localdb_source),
